@@ -55,10 +55,9 @@ alarm_count:    .space 4    @ how many times the alarm went off
         .global alarm_init
         .type   alarm_init, %function
 
-@ push and pop are from Module 5 and Lab 5, and
-@ saving lr before a bl is Module 5. Pushing r4 is not covered: it
-@ only keeps the stack a multiple of 8 bytes, which ARM wants when
-@ a function calls another function.
+@Pushing r4 it only keeps the stack a multiple of 8 bytes, 
+@ which ARM wants when a function calls another function.
+
 alarm_init:
         push    {r4, lr}            @ r4 only keeps the stack 8-byte aligned
         
@@ -85,10 +84,9 @@ alarm_init:
         .global alarm_update
         .type   alarm_update, %function
 
-@ push is from Module 5 and Lab 5. Why r4, r5 and
-@ r6 is not covered: C expects r4-r11 to be unchanged after a
-@ call, so the function saves the ones it uses here and gets them
-@ back with pop at the end.
+@ C expects r4-r11 to be unchanged after acall, so the function 
+@ saves the ones it uses here and gets them back with pop at the end.
+
 alarm_update:
         push    {r4, r5, r6, lr}
         
@@ -108,11 +106,13 @@ alarm_update:
         str     r0, [r1]            @ alarm_flag = 0
         ldr     r1, =silenced_flag
         str     r0, [r1]            @ silenced_flag = 0
+
 update_closed:
         movs    r0, #STATE_CLOSED
         pop     {r4, r5, r6, pc}
 
         @ ---- door open ----
+        
 update_open:
         adds    r5, r5, #1          @ one more tick (100 ms)
         str     r5, [r4]
