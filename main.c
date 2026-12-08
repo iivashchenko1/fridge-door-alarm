@@ -1,10 +1,54 @@
 /*
+ * Copyright 2016-2026 NXP
+ * All rights reserved.
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+
+/**
+ * @file    Final_Project.c
+ * @brief   Application entry point.
+ */
+#include <stdio.h>
+#include "board.h"
+#include "peripherals.h"
+#include "pin_mux.h"
+#include "clock_config.h"
+#include "fsl_debug_console.h"
+#include "serial.h"
+#include "fsl_gpio.h"
+#include "fsl_port.h"
+#include "fsl_clock.h"
+#include "pin_mux.h"
+
+void outputs_init(void)
+{
+    /* Initialize the RGB LED pins configured in pin_mux.c */
+    BOARD_InitLEDsPins();
+
+    /* Enable the clock for Port C (buzzer pin) */
+    CLOCK_EnableClock(kCLOCK_PortC);
+
+    /* Configure PTC3 as a GPIO pin */
+    PORT_SetPinMux(PORTC, 3U, kPORT_MuxAsGpio);
+
+    /* Configure the buzzer pin as an output */
+    gpio_pin_config_t buzzer_config = {
+        .pinDirection = kGPIO_DigitalOutput,
+        .outputLogic = 0U
+    };
+
+    GPIO_PinInit(GPIOC, 3U, &buzzer_config);
+}
+
+/*
    main.c - Fridge Door Alarm, SEH500
- 
+
    GenAI declaration: generated with Claude (Anthropic) on 2026-12-06.
    AI generated lines : 63 - 151 ; 170 - 231
-   
-   Reviewed, tested and changed by: Illia Ivashchenko
+   AI generated lines :24-42
+
+   Reviewed, tested and changed by: Illia Ivashchenko and Gabriella Onyekakie
  */
 
 /* Onboard button SW2. Reads LOW while pressed. */
@@ -90,7 +134,7 @@ void PIT0_IRQHandler(void)
 
 /* __DSB() makes sure the flag is really cleared before the
  *  handler returns, so the same interrupt does not run twice. */
- 
+
     __DSB();   /* make sure the flag is cleared before we return */
 }
 
@@ -105,7 +149,7 @@ void PORTB_IRQHandler(void)
 /*  Reads which pin caused the interrupt and clears its flag.
  *  Lab 7 did the same job with GPIO_PortClearInterruptFlags,
  *  but these PORT_ functions were not used in class. */
-    
+
     uint32_t flags = PORT_GetPinsInterruptFlags(DOOR_PORT);
     PORT_ClearPinsInterruptFlags(DOOR_PORT, flags);
 
@@ -126,11 +170,11 @@ void PORTB_IRQHandler(void)
  *  SW2_GPIOC_IRQHANDLER instead. */
 void PORTC_IRQHandler(void)
 {
-    
+
 /* Reads which pin caused the interrupt and clears
  * its flag. Lab 7 did the same job with GPIO_PortClearInterruptFlags,
  * but these PORT_ functions were not used in class. */
- 
+
     uint32_t flags = PORT_GetPinsInterruptFlags(SW2_PORT);
     PORT_ClearPinsInterruptFlags(SW2_PORT, flags);
 
@@ -156,17 +200,17 @@ static void inputs_init(void)
 {
 
 //AI generated code
-    
+
 // The PORT modules need their clocks on before we configure pins.
 //The SDK call itself was not used in class (ConfigTools did it).
-    
+
     CLOCK_EnableClock(kCLOCK_PortB);
     CLOCK_EnableClock(kCLOCK_PortC);
 
 /*Door switch and SW2: inputs with the internal pull-up resistor,
   so they read 1 unless something connects them to GND. Setting it
  with this SDK struct is new: the labs made pin settings in ConfigTools.*/
-    
+
     port_pin_config_t input_cfg = {
         .mux        = kPORT_MuxAsGpio,
 
@@ -313,7 +357,7 @@ int main(void)
 
 /* one press can register several times. alarm_silence only returns 1
    for the first press of each alarm, so the extra ones are ignored. */
-            
+
             if (alarm_silence() == 1U) // assembly
             {
 
@@ -337,4 +381,3 @@ int main(void)
         }
     }
 }
-
