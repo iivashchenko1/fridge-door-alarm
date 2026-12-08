@@ -122,25 +122,23 @@ update_open:
         mul     r6, r6, r1          @ r6 = limit in ticks
         cmp     r5, r6
 
-@ bhs = branch if higher or same, for numbers that
-@ annot be negative. HS is in the condition table of Lab 3, but
-@ no example used it.
+@ bhs = branch if higher or same, for numbers that сannot be negative. 
+
         bhs     update_alarm        @ open time >= limit: alarm
 
-@ lsr = shift right. Shifting right by 1 halves
-@ the number. It is only in the shift table of Lab 3. Module 9
-@ showed the opposite, lsl.
+@ lsr = shift right. Shifting right by 1 halves the number. 
 
         lsr     r1, r6, #1          @ r1 = half the limit
 
         cmp     r5, r1
-@ bhs = branch if higher or same, for numbers that
-@ cannot be negative. HS is in the condition table of Lab 3, but
-@ no example used it.
+        
+@ bhs = branch if higher or same, for numbers that cannot be negative. 
+
         bhs     update_warning      @ open time >= half: warning
 
         movs    r0, #STATE_OPEN_OK
         pop     {r4, r5, r6, pc}
+        
 update_warning:
         movs    r0, #STATE_WARNING
         pop     {r4, r5, r6, pc}
@@ -169,11 +167,12 @@ update_silenced:
 
 @ uint32_t alarm_silence(void)
 @ Called when SW2 is pressed. Stops the buzzer until the door closes.
-@   out: r0 = 1 if an alarm was just silenced,
-@             0 if there was no alarm or it was already silenced
+@ out: r0 = 1 if an alarm was just silenced,0 if there was no alarm or 
+@ it was already silenced
 
         .global alarm_silence
         .type   alarm_silence, %function
+        
 alarm_silence:
         ldr     r1, =alarm_flag
         ldr     r0, [r1]
@@ -191,28 +190,24 @@ silence_already:
         movs    r0, #0
         bx      lr
 
-
 @ uint32_t alarm_set_limit(uint32_t seconds)
 @ Saves a new alarm limit if it is from 5 to 600 seconds.
 @   in:  r0 = the new limit in seconds
 @   out: r0 = 1 if saved, 0 if out of range (old limit kept)
 
-
         .global alarm_set_limit
         .type   alarm_set_limit, %function
+        
 alarm_set_limit:
         cmp     r0, #MIN_LIMIT_S
 
-@ blo = branch if lower, for numbers that cannot
-@ be negative. LO is in the condition table of Lab 3, but no
-@ example used it.
+@ blo = branch if lower, for numbers that cannot be negative. 
 
         blo     limit_rejected      @ too small
 
         cmp     r0, #MAX_LIMIT_S
-@ bhi = branch if higher, for numbers that cannot
-@ be negative. HI is in the condition table of Lab 3, but no
-@ example used it.
+        
+@ bhi = branch if higher, for numbers that cannot be negative. 
 
         bhi     limit_rejected      @ too big
 
@@ -234,9 +229,9 @@ alarm_get_open_seconds:
         ldr     r1, =open_ticks
         ldr     r0, [r1]
         movs    r1, #TICKS_PER_SECOND
-@ udiv = unsigned divide. It is only in the
-@ arithmetic table of Lab 3. Module 9 showed sdiv, which gives the
-@ same result for numbers that cannot be negative.
+        
+@ udiv = unsigned divide. Drops the remainder
+
         udiv    r0, r0, r1          @ ticks / 10 = seconds
 
         bx      lr
@@ -253,14 +248,15 @@ alarm_get_open_seconds:
         .global alarm_show
         .type   alarm_show, %function
 
-@  C expects r4-r11 to be unchanged after a
-@  call, so the function saves the ones it uses here and gets them
-@  back with pop at the end.
+@  C expects r4-r11 to be unchanged after acall, so the function saves 
+@ the ones it uses here and gets them back with pop at the end.
+
 alarm_show:
         push    {r4, r5, r6, lr}
 
 @ each LED colour is ON when its pin is LOW (0) and OFF when
-@ it is HIGH (1). Module 8 assumed HIGH = on.
+@ it is HIGH (1).
+
         ldr     r4, =LED_PINS_B     @ port B: red and blue off (HIGH)
         ldr     r5, =GREEN_PIN_E    @ port E: green off (HIGH)
 
@@ -281,14 +277,16 @@ alarm_show:
         bne     show_write          @ not 0: everything stays off
 
 @ each LED colour is ON when its pin is LOW (0) and OFF when
-@ it is HIGH (1). Module 8 assumed HIGH = on.
+@ it is HIGH (1). 
+
         ldr     r4, =B_BLUE_ON
 
         b       show_write
 
 
 @ each LED colour is ON when its pin is LOW (0) and OFF when
-@ it is HIGH (1). Module 8 assumed HIGH = on.
+@ it is HIGH (1). 
+
 show_green:                         @ ---- open: green ----
         movs    r5, #0
 
@@ -296,7 +294,7 @@ show_green:                         @ ---- open: green ----
 
 
 @ each LED colour is ON when its pin is LOW (0) and OFF when
-@ it is HIGH (1). Module 8 assumed HIGH = on.
+@ it is HIGH (1). 
 
 show_yellow:                        @ ---- warning: red + green = yellow ----
         ldr     r4, =B_RED_ON
@@ -305,7 +303,8 @@ show_yellow:                        @ ---- warning: red + green = yellow ----
         b       show_write
 
 @ Each LED colour is ON when its pin is LOW (0) and OFF when
-@ it is HIGH (1). Module 8 assumed HIGH = on.
+@ it is HIGH (1). 
+
 show_alarm:                         @ ---- alarm: red, beep 200 ms on/off ----
         ldr     r4, =B_RED_ON
 
@@ -321,11 +320,10 @@ show_silenced:                      @ ---- silenced: red blinks, no sound ----
         bne     show_write          @ the dark 800 ms
 
 @ each LED colour is ON when its pin is LOW (0) and OFF when
-@ it is HIGH (1). Module 8 assumed HIGH = on.
+@ it is HIGH (1). 
+
         ldr     r4, =B_RED_ON
-
-
-
+        
 show_write:
         ldr     r0, =GPIOB_PDOR
         str     r4, [r0]            @ red and blue
