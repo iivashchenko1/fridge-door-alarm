@@ -4,14 +4,13 @@
  *  Created on: Dec. 7, 2026
  *      Author: onyek
  */
-
-
-
 @ ====================================================================
 @  alarm_logic.s - Fridge Door Alarm, SEH500
-@
 @  GenAI declaration: generated with Claude (Anthropic) on 2026-12-06.
-@  AI generated lines with Chat gpt 10 - 44
+@  AI generated lines with Claude 18 - 60
+@  AI was used to help define the alarm configuration constants, state 
+@  values, GPIO register addresses, LED and buzzer bit masks, and 
+@  allocate memory for the variables and statistics.
 @  Reviewed, tested and changed by: Illia Ivashchenko
 @ ====================================================================
 
@@ -73,10 +72,10 @@ longest_open_ticks:.space 4   @longest opening ,in ticks
         .global alarm_init
         .type   alarm_init, %function
 
-@ push and pop are from Module 5 and Lab 5, and
-@ saving lr before a bl is Module 5. Pushing r4 is not covered: it
-@ only keeps the stack a multiple of 8 bytes, which ARM wants when
-@ a function calls another function.
+
+@ Saving lr before a bl (calls another function). 
+@ Push r4 to keep the stack a mutliple of 8 bytes
+
 alarm_init:
         push    {r4, lr}            @ r4 only keeps the stack 8-byte aligned
 
@@ -94,19 +93,17 @@ alarm_init:
         pop     {r4, pc}
 
 @ uint32_t alarm_update(uint32_t door_open)
-@ The alarm state machine. main.c calls it once every 100 ms tick.
-@   in:  r0 = 1 if the door is open, 0 if it is closed
-@   out: r0 = the new state (STATE_CLOSED ... STATE_SILENCED)
+@ alarm_update is called every 100 ms from main.c
+@ r0 = door status(1 open; 0 closed)
 @ While the door is open it counts ticks and compares them with the
 @ limit. When the door closes it saves the opening in the statistics.
 
         .global alarm_update
         .type   alarm_update, %function
 
-@ push is from Module 5 and Lab 5. Why r4, r5 and
-@ r6 is not covered: C expects r4-r11 to be unchanged after a
-@ call, so the function saves the ones it uses here and gets them
-@ back with pop at the end.
+@ Push and Save r4, r5,r6 since they are used in this fucntion.
+@ Restore them before returning to C
+
 alarm_update:
         push    {r4, r5, r6, lr}
 
@@ -126,6 +123,7 @@ alarm_update:
         str     r0, [r1]            @ alarm_flag = 0
         ldr     r1, =silenced_flag
         str     r0, [r1]            @ silenced_flag = 0
+
 update_closed:
         movs    r0, #STATE_CLOSED
         pop     {r4, r5, r6, pc}
@@ -140,25 +138,21 @@ update_open:
         mul     r6, r6, r1          @ r6 = limit in ticks
         cmp     r5, r6
 
-@ bhs = branch if higher or same, for numbers that
-@ annot be negative. HS is in the condition table of Lab 3, but
-@ no example used it.
+@ bhs = branch if higher or same, for numbers that cannot be negative. 
         bhs     update_alarm        @ open time >= limit
 
-@ lsr = shift right. Shifting right by 1 halves
-@ the number. It is only in the shift table of Lab 3. Module 9
-@ showed the opposite, lsl.
+@ lsr = shift right. Shifting right by one halves the number.
 
         lsr     r1, r6, #1          @ r1 = half the limit
 
         cmp     r5, r1
-@ bhs = branch if higher or same, for numbers that
-@ cannot be negative. HS is in the condition table of Lab 3, but
-@ no example used it.
+@ bhs = branch if higher or same, for numbers that cannot be negative. 
+
         bhs     update_warning      @ open time >= half: warning
 
         movs    r0, #STATE_OPEN_OK
         pop     {r4, r5, r6, pc}
+
 update_warning:
         movs    r0, #STATE_WARNING
         pop     {r4, r5, r6, pc}
@@ -174,6 +168,7 @@ update_alarm:
         ldr     r2, [r1]
         adds.w  r2, r2, #1
         str     r2, [r1]            @ alarm_count = alarm_count + 1
+
 update_counted:
         ldr     r1, =silenced_flag
         ldr     r2, [r1]
@@ -181,17 +176,18 @@ update_counted:
         bne     update_silenced     @ SW2 was pressed: stay quiet
         movs    r0, #STATE_ALARM
         pop     {r4, r5, r6, pc}
+
 update_silenced:
         movs    r0, #STATE_SILENCED
         pop     {r4, r5, r6, pc}
 
 @ uint32_t alarm_silence(void)
-@ Called when SW2 is pressed. Stops the buzzer until the door closes.
-@   out: r0 = 1 if an alarm was just silenced,
-@             0 if there was no alarm or it was already silenced
+@ When SW2 pressed = silences the buzzer until door closes.
+@ Return 1 in r0 if just silenced , otherwise 0.
 
         .global alarm_silence
         .type   alarm_silence, %function
+
 alarm_silence:
         ldr     r1, =alarm_flag
         ldr     r0, [r1]
@@ -211,27 +207,23 @@ silence_already:
 
 
 @ uint32_t alarm_set_limit(uint32_t seconds)
-@ Saves a new alarm limit if it is from 5 to 600 seconds.
-@   in:  r0 = the new limit in seconds
-@   out: r0 = 1 if saved, 0 if out of range (old limit kept)
-
+@ Saves a new alarm limit (r0) if it is from 5 to 600 seconds.
+@ Returns 1 if saved , otherwise 0 and keeps the old limit.
 
         .global alarm_set_limit
         .type   alarm_set_limit, %function
+
 alarm_set_limit:
         cmp     r0, #MIN_LIMIT_S
 
-@ blo = branch if lower, for numbers that cannot
-@ be negative. LO is in the condition table of Lab 3, but no
-@ example used it.
+@ blo = branch if lower, for numbers that cannot be negative.
 
         blo     limit_rejected      @ too small
 
         ldr     r1, =MAX_LIMIT_S
         cmp     r0, r1
-@ bhi = branch if higher, for numbers that cannot
-@ be negative. HI is in the condition table of Lab 3, but no
-@ example used it.
+
+@ bhi = branch if higher, for numbers that cannot be negative. 
 
         bhi     limit_rejected      @ too big
 
@@ -239,6 +231,7 @@ alarm_set_limit:
         str     r0, [r1]            @ limit_s = seconds
         movs    r0, #1
         bx      lr
+
 limit_rejected:
         movs    r0, #0
         bx      lr
@@ -249,13 +242,14 @@ limit_rejected:
 
         .global alarm_get_open_seconds
         .type   alarm_get_open_seconds, %function
+
 alarm_get_open_seconds:
         ldr     r1, =open_ticks
         ldr     r0, [r1]
         movs    r1, #TICKS_PER_SECOND
-@ udiv = unsigned divide. It is only in the
-@ arithmetic table of Lab 3. Module 9 showed sdiv, which gives the
-@ same result for numbers that cannot be negative.
+        
+@ @ udiv performs unsigned division and discards the remainder.
+
         udiv    r0, r0, r1          @ ticks / 10 = seconds
 
         bx      lr
@@ -263,23 +257,23 @@ alarm_get_open_seconds:
 @  LED AND BUZZER
 
 @ void alarm_show(uint32_t state, uint32_t tick)
-@ Shows a state from alarm_update on the RGB LED and the buzzer.
-@   in: r0 = state, r1 = tick (counts 100 ms steps, for the patterns)
-@ r4, r5 and r6 hold the values for ports B, E and C. They start as
-@ everything off, each state changes only what it needs, and the end
-@ writes the three values to the data output registers (PDOR).
+@ Controls the RGB LED and buzzer based on the alarm state.
+@ r0 = current state, r1 = tick count (100 ms per tick)
+@ r4, r5 and r6 store output values for ports B, E and C.
+@ All outputs start off and are updated based on the state.
 
         .global alarm_show
         .type   alarm_show, %function
 
-@  C expects r4-r11 to be unchanged after a
-@  call, so the function saves the ones it uses here and gets them
-@  back with pop at the end.
+@ Save the registers used from r4-r11 and restore 
+@ them before returning to C.
+
 alarm_show:
         push    {r4, r5, r6, lr}
 
 @ each LED colour is ON when its pin is LOW (0) and OFF when
-@ it is HIGH (1). Module 8 assumed HIGH = on.
+@ it is HIGH (1). 
+
         ldr     r4, =LED_PINS_B     @ port B: red and blue off (HIGH)
         ldr     r5, =GREEN_PIN_E    @ port E: green off (HIGH)
 
@@ -300,14 +294,16 @@ alarm_show:
         bne     show_write          @ not 0: everything stays off
 
 @ each LED colour is ON when its pin is LOW (0) and OFF when
-@ it is HIGH (1). Module 8 assumed HIGH = on.
+@ it is HIGH (1). 
+
         ldr     r4, =B_BLUE_ON
 
         b       show_write
 
 
 @ each LED colour is ON when its pin is LOW (0) and OFF when
-@ it is HIGH (1). Module 8 assumed HIGH = on.
+@ it is HIGH (1).
+
 show_green:                         @ ---- open: green ----
         movs    r5, #0
 
@@ -315,7 +311,7 @@ show_green:                         @ ---- open: green ----
 
 
 @ each LED colour is ON when its pin is LOW (0) and OFF when
-@ it is HIGH (1). Module 8 assumed HIGH = on.
+@ it is HIGH (1). 
 
 show_yellow:                        @ ---- warning: red + green = yellow ----
         ldr     r4, =B_RED_ON
@@ -324,7 +320,8 @@ show_yellow:                        @ ---- warning: red + green = yellow ----
         b       show_write
 
 @ Each LED colour is ON when its pin is LOW (0) and OFF when
-@ it is HIGH (1). Module 8 assumed HIGH = on.
+@ it is HIGH (1). 
+
 show_alarm:                         @ ---- alarm: red, beep 200 ms on/off
         ldr     r4, =B_RED_ON
 
@@ -340,10 +337,9 @@ show_silenced:                      @ ---- silenced: red blinks, no sound
         bne     show_write          @ the dark 800 ms
 
 @ each LED colour is ON when its pin is LOW (0) and OFF when
-@ it is HIGH (1). Module 8 assumed HIGH = on.
+@ it is HIGH (1).
+
         ldr     r4, =B_RED_ON
-
-
 
 show_write:
         ldr     r0, =GPIOB_PDOR

@@ -45,7 +45,7 @@ void outputs_init(void)
    main.c - Fridge Door Alarm, SEH500
 
    GenAI declaration: generated with Claude (Anthropic) on 2026-12-06.
-   AI generated lines : 63 - 151 ; 170 - 231
+   AI generated lines : 104 - 182 ; 190 - 263
    AI generated lines :24-42
 
    Reviewed, tested and changed by: Illia Ivashchenko and Gabriella Onyekakie
@@ -64,16 +64,13 @@ void outputs_init(void)
 #define DOOR_GPIO       GPIOB
 #define DOOR_PIN        23U
 
-/* A plain C #define. Why it is 1 is not covered:
- * the pull-up resistor makes the pin read 1 while the switch is
- * open (door open). */
+/* The pull-up resistor makes the pin read HIGH (1) when the door is open. */
 #define DOOR_OPEN_LEVEL 1U
 
 #define TICK_US      100000U   /* PIT period: 100 ms                 */
 
 
-/* States returned by alarm_update(). Same numbers as in alarm_logic.s.
-   #define; the states come from the state machine idea (Module 10) */
+/* Alarm states returned by alarm_update(), matching alarm_logic.s. */
 
 #define STATE_CLOSED    0U   /* door closed                           */
 #define STATE_OPEN_OK   1U   /* open, under half the limit  -> green  */
@@ -107,22 +104,18 @@ static volatile bool     g_sw2_pressed = false; /* set by SW2 interrupt  */
 // AI generated code started
 // Small hardware helpers
 
-
 /* plain C; GPIO_PinRead (Lab 8) */
 static bool door_pin_is_open(void)
 {
     return GPIO_PinRead(DOOR_GPIO, DOOR_PIN) == DOOR_OPEN_LEVEL;
 }
 
-
-
 // Interrupt handlers
 // (the names must match the vector table in startup_mk64f12.c)
 
-
 /* PIT channel 0: runs every 100 ms. */
 /* The real name of the PIT channel 0 interrupt in
- * the vector table (Module 7). The labs used the ConfigTools name
+ * the vector table. The labs used the ConfigTools name
  *  PIT_CHANNEL_0_IRQHANDLER instead. */
 void PIT0_IRQHandler(void)
 {
@@ -138,17 +131,14 @@ void PIT0_IRQHandler(void)
     __DSB();   /* make sure the flag is cleared before we return */
 }
 
-
 /* PORTB pins: the door switch changed (door opened or closed). */
 /*  The real name of this interrupt in the vector
- *  table (Module 7). The labs used ConfigTools names like
+ *  table . The labs used ConfigTools names like
  *  SW2_GPIOC_IRQHANDLER instead. */
 void PORTB_IRQHandler(void)
 {
 
-/*  Reads which pin caused the interrupt and clears its flag.
- *  Lab 7 did the same job with GPIO_PortClearInterruptFlags,
- *  but these PORT_ functions were not used in class. */
+/*  Reads which pin caused the interrupt and clears its flag. */
 
     uint32_t flags = PORT_GetPinsInterruptFlags(DOOR_PORT);
     PORT_ClearPinsInterruptFlags(DOOR_PORT, flags);
@@ -163,16 +153,15 @@ void PORTB_IRQHandler(void)
     __DSB();
 }
 
-
 /* PORTC pins: SW2 was pressed. */
 /*  The real name of this interrupt in the vector
- *  table (Module 7). The labs used ConfigTools names like
+ *  table . The labs used ConfigTools names like
  *  SW2_GPIOC_IRQHANDLER instead. */
 void PORTC_IRQHandler(void)
 {
 
 /* Reads which pin caused the interrupt and clears
- * its flag. Lab 7 did the same job with GPIO_PortClearInterruptFlags,
+ * its flag. Did the same job with GPIO_PortClearInterruptFlags,
  * but these PORT_ functions were not used in class. */
 
     uint32_t flags = PORT_GetPinsInterruptFlags(SW2_PORT);
@@ -190,16 +179,15 @@ void PORTC_IRQHandler(void)
     __DSB();
 }
 
-
+// Ai generated code ends
 
 // Set-up
-
 
 //plain C
 static void inputs_init(void)
 {
 
-//AI generated code
+// AI generated code started
 
 // The PORT modules need their clocks on before we configure pins.
 //The SDK call itself was not used in class (ConfigTools did it).
@@ -321,10 +309,9 @@ static void report_change(uint32_t old_state, uint32_t new_state, uint32_t open_
 
 // Main program
 
+/* /* Initialize pins, clocks, inputs, outputs, timer and alarm before entering 
+the while (1) main loop. */
 
-/* plain C; BOARD_InitBootPins and BOARD_InitBootClocks come from
- the project wizard, as in the labs; calling the set-up functions,
- where outputs_init and alarm_init are assembly; the while (1) loop */
 int main(void)
 {
     BOARD_InitBootPins();   // pin set-up made by the project wizard
@@ -367,9 +354,8 @@ int main(void)
             }
         }
 
-        /* 3. Every 100 ms tick: update the state machine, show the new
-              state on the LED and buzzer (both in assembly), then report
-              any change on the terminal. */
+        /* Every 100 ms, update the alarm state, LED and buzzer.
+              Print any state changes to the terminal. */
         while (done_ticks != g_ticks)
         {
             done_ticks++;
